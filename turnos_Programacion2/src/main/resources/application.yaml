@@ -14,6 +14,10 @@ spring:
 server:
   port: ${SERVER_PORT:8082}
 app:
+  catalog:
+    base-url: ${CATALOG_BASE_URL:}
+    connect-timeout: ${CATALOG_CONNECT_TIMEOUT:3s}
+    read-timeout: ${CATALOG_READ_TIMEOUT:5s}
   security:
     jwt:
       # Debe coincidir con Catalogo para permitir que ambos validen el mismo token HS256.
@@ -24,3 +28,13 @@ app:
     cors:
       # Lista separada por comas de origenes autorizados para llamadas desde clientes.
       allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+  catedra:
+    group-id: ${CATEDRA_GROUP_ID:}
+    rest:
+      base-url: ${CATEDRA_REST_BASE_URL:}
+      technical-jwt: ${CATEDRA_TECHNICAL_JWT:}
+    kafka:
+      bootstrap-servers: ${CATEDRA_KAFKA_BOOTSTRAP_SERVERS:}
+      consumer-group-id: ${CATEDRA_KAFKA_CONSUMER_GROUP_ID:}
+      appointment-actions-topic: ${CATEDRA_KAFKA_APPOINTMENT_ACTIONS_TOPIC:}
+      appointment-phone-topic: ${CATEDRA_KAFKA_APPOINTMENT_PHONE_TOPIC:}

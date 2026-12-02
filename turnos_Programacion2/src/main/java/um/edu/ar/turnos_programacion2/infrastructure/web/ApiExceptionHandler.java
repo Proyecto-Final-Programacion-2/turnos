@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import um.edu.ar.turnos_programacion2.domain.user.exception.AccountConflictException;
 import um.edu.ar.turnos_programacion2.domain.user.exception.InvalidCredentialsException;
 import um.edu.ar.turnos_programacion2.domain.user.exception.UserAccountNotFoundException;
+import um.edu.ar.turnos_programacion2.domain.catalog.CatalogServiceException;
 
 import java.net.URI;
 import java.util.List;
@@ -19,6 +20,20 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(CatalogServiceException.class)
+    ResponseEntity<ProblemDetail> handleCatalogServiceException(CatalogServiceException exception) {
+        HttpStatus status = switch (exception.kind()) {
+            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
+            case INVALID_REQUEST -> HttpStatus.BAD_REQUEST;
+            case UNAVAILABLE, UPSTREAM_ERROR -> HttpStatus.BAD_GATEWAY;
+            case INVALID_RESPONSE -> HttpStatus.BAD_GATEWAY;
+        };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+        problem.setTitle(status.getReasonPhrase());
+        problem.setProperty("code", "CATALOG_" + exception.kind());
+        return ResponseEntity.status(status).body(problem);
+    }
 
     @ExceptionHandler(AccountConflictException.class)
     ResponseEntity<ProblemDetail> handleAccountConflict(AccountConflictException exception) {
