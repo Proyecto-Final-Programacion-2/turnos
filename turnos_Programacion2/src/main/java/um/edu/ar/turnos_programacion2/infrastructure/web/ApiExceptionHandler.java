@@ -13,6 +13,7 @@ import um.edu.ar.turnos_programacion2.domain.user.exception.AccountConflictExcep
 import um.edu.ar.turnos_programacion2.domain.user.exception.InvalidCredentialsException;
 import um.edu.ar.turnos_programacion2.domain.user.exception.UserAccountNotFoundException;
 import um.edu.ar.turnos_programacion2.domain.catalog.CatalogServiceException;
+import um.edu.ar.turnos_programacion2.application.availability.ProfessionalUnavailableException;
 
 import java.net.URI;
 import java.util.List;
@@ -20,6 +21,28 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(ProfessionalUnavailableException.class)
+    ResponseEntity<ProblemDetail> handleProfessionalUnavailable(ProfessionalUnavailableException exception) {
+        HttpStatus status = "PROFESSIONAL_DISABLED".equals(exception.code())
+            ? HttpStatus.BAD_REQUEST
+            : HttpStatus.NOT_FOUND;
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+        problem.setTitle(status.getReasonPhrase());
+        problem.setProperty("code", exception.code());
+        return ResponseEntity.status(status).body(problem);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ProblemDetail> handleIllegalArgument(IllegalArgumentException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            exception.getMessage()
+        );
+        problem.setTitle("Bad request");
+        problem.setProperty("code", "INVALID_REQUEST");
+        return ResponseEntity.badRequest().body(problem);
+    }
 
     @ExceptionHandler(CatalogServiceException.class)
     ResponseEntity<ProblemDetail> handleCatalogServiceException(CatalogServiceException exception) {
