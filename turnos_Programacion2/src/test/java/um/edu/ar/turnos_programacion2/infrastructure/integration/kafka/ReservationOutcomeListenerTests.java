@@ -99,6 +99,36 @@ class ReservationOutcomeListenerTests {
         verify(acknowledgment, never()).acknowledge();
     }
 
+    @Test
+    void appliesCancelledOutcomeAndAcknowledges() {
+        ConsumerRecord<String, String> record = record("""
+            {
+              "eventId": "cancellation-event-7d14",
+              "eventType": "AppointmentCancelled",
+              "reservationProcessId": "process-a92b47d0",
+              "holdId": "hold-6c0c2f41",
+              "requestEventId": "request-event-8a31",
+              "reservationId": 8251,
+              "status": "CANCELLED",
+              "schemaVersion": 1
+            }
+            """);
+        when(store.isEventProcessed("cancellation-event-7d14")).thenReturn(false);
+
+        listener.onReservationOutcome(record, acknowledgment);
+
+        verify(store).apply(
+            "cancellation-event-7d14",
+            "AppointmentCancelled",
+            "process-a92b47d0",
+            "hold-6c0c2f41",
+            "request-event-8a31",
+            ReservationStatus.CANCELLED,
+            8251L
+        );
+        verify(acknowledgment).acknowledge();
+    }
+
     private ConsumerRecord<String, String> record(String payload) {
         return new ConsumerRecord<>(
             "appointment-actions",

@@ -128,6 +128,9 @@ public class ReservationProcessJpaEntity {
         if (status == um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationStatus.CONFIRMED) {
             this.confirmedAt = java.time.Instant.now();
         }
+        if (status == um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationStatus.CANCELLED) {
+            this.cancelledAt = java.time.Instant.now();
+        }
     }
 
     void setReservationId(Long reservationId) {

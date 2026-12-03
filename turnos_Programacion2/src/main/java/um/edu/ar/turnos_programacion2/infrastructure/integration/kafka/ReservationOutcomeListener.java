@@ -62,6 +62,7 @@ public class ReservationOutcomeListener {
                 case "AdditionalInformationRejected" -> ReservationStatus.PHONE_REJECTED;
                 case "AppointmentProcessExpired" -> ReservationStatus.EXPIRED;
                 case "AppointmentProcessInvalid" -> ReservationStatus.INVALID;
+                case "AppointmentCancelled" -> ReservationStatus.CANCELLED;
                 default -> null;
             };
             if (status == null) {
