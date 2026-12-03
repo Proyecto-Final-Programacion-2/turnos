@@ -86,6 +86,12 @@ public class ReservationProcessJpaEntity {
     @Column(name = "request_event_id", length = 200)
     private String requestEventId;
 
+    @Column(name = "recovery_attempts", nullable = false)
+    private int recoveryAttempts;
+
+    @Column(name = "reconciled_at")
+    private Instant reconciledAt;
+
     protected ReservationProcessJpaEntity() {
     }
 
@@ -122,6 +128,14 @@ public class ReservationProcessJpaEntity {
         return reservationProcessId;
     }
 
+    public String getExternalPatientId() {
+        return externalPatientId;
+    }
+
+    public java.time.LocalDate getAppointmentDate() {
+        return appointmentDate;
+    }
+
     void applyOutcome(um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationStatus status) {
         this.status = status;
         this.updatedAt = java.time.Instant.now();
@@ -133,8 +147,42 @@ public class ReservationProcessJpaEntity {
         }
     }
 
-    void setReservationId(Long reservationId) {
+    public void setReservationId(Long reservationId) {
         this.reservationId = reservationId;
+    }
+
+    public int getRecoveryAttempts() {
+        return recoveryAttempts;
+    }
+
+    public void incrementRecoveryAttempt(Instant reconciledAt) {
+        this.recoveryAttempts++;
+        this.reconciledAt = reconciledAt;
+        this.updatedAt = reconciledAt;
+    }
+
+    public void reconcileStatus(ReservationStatus status) {
+        if (isFinalStatus(this.status) && this.status != status) {
+            return;
+        }
+        if (this.status == status) {
+            return;
+        }
+        this.status = status;
+        this.updatedAt = Instant.now();
+        if (status == ReservationStatus.CONFIRMED) {
+            this.confirmedAt = Instant.now();
+        }
+        if (status == ReservationStatus.CANCELLED) {
+            this.cancelledAt = Instant.now();
+        }
+    }
+
+    private boolean isFinalStatus(ReservationStatus status) {
+        return status == ReservationStatus.CONFIRMED
+            || status == ReservationStatus.CANCELLED
+            || status == ReservationStatus.EXPIRED
+            || status == ReservationStatus.INVALID;
     }
 
     ReservationProcessJpaEntity(ReservationProcess process, UserAccountJpaEntity owner) {

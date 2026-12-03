@@ -47,7 +47,7 @@ public class JpaReservationOutcomeStore implements ReservationOutcomeStore {
             || !process.getRequestEventId().equals(requestEventId)) {
             throw new IllegalArgumentException("Reservation outcome does not match the local process.");
         }
-        process.applyOutcome(status);
+        process.reconcileStatus(status);
         if (reservationId != null) {
             process.setReservationId(reservationId);
         }
