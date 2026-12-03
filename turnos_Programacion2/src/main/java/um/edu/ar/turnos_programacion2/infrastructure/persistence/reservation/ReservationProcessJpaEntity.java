@@ -114,6 +114,14 @@ public class ReservationProcessJpaEntity {
         return expiresAt;
     }
 
+    public Long ownerIdValue() {
+        return owner.getId();
+    }
+
+    public String reservationProcessIdValue() {
+        return reservationProcessId;
+    }
+
     void applyOutcome(um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationStatus status) {
         this.status = status;
         this.updatedAt = java.time.Instant.now();
