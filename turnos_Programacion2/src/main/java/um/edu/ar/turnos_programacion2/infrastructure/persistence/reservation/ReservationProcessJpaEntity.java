@@ -83,7 +83,23 @@ public class ReservationProcessJpaEntity {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
+    @Column(name = "request_event_id", length = 200)
+    private String requestEventId;
+
     protected ReservationProcessJpaEntity() {
+    }
+
+    void associatePhoneRequest(String eventId) {
+        this.requestEventId = eventId;
+        this.updatedAt = java.time.Instant.now();
+    }
+
+    String holdIdValue() {
+        return holdId;
+    }
+
+    java.time.Instant expiresAtValue() {
+        return expiresAt;
     }
 
     ReservationProcessJpaEntity(ReservationProcess process, UserAccountJpaEntity owner) {
@@ -103,6 +119,7 @@ public class ReservationProcessJpaEntity {
         this.updatedAt = process.updatedAt();
         this.confirmedAt = process.confirmedAt();
         this.cancelledAt = process.cancelledAt();
+        this.requestEventId = null;
     }
 
     ReservationProcess toDomain() {

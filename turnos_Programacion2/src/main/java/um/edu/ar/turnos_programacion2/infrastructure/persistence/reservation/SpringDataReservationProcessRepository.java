@@ -10,4 +10,8 @@ public interface SpringDataReservationProcessRepository extends JpaRepository<Re
         String reservationProcessId,
         Long ownerId
     );
+
+    Optional<ReservationProcessJpaEntity> findByReservationProcessId(String reservationProcessId);
+
+    Optional<ReservationProcessJpaEntity> findByHoldId(String holdId);
 }
