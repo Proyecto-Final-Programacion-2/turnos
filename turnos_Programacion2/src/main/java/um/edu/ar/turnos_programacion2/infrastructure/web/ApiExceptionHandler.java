@@ -14,6 +14,7 @@ import um.edu.ar.turnos_programacion2.domain.user.exception.InvalidCredentialsEx
 import um.edu.ar.turnos_programacion2.domain.user.exception.UserAccountNotFoundException;
 import um.edu.ar.turnos_programacion2.domain.catalog.CatalogServiceException;
 import um.edu.ar.turnos_programacion2.application.availability.ProfessionalUnavailableException;
+import um.edu.ar.turnos_programacion2.domain.reservation.exception.CatedraReservationException;
 
 import java.net.URI;
 import java.util.List;
@@ -21,6 +22,28 @@ import java.util.Map;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    @ExceptionHandler(CatedraReservationException.class)
+    ResponseEntity<ProblemDetail> handleCatedraReservationException(
+        CatedraReservationException exception
+    ) {
+        HttpStatus status = switch (exception.kind()) {
+            case UNAUTHORIZED, HOLD_OWNER_MISMATCH -> HttpStatus.FORBIDDEN;
+            case PROFESSIONAL_NOT_FOUND, HOLD_NOT_FOUND, HOLD_EXPIRED ->
+                HttpStatus.NOT_FOUND;
+            case PROFESSIONAL_DISABLED, INVALID_REQUEST, INVALID_SLOT,
+                 EXTERNAL_PATIENT_MISMATCH ->
+                HttpStatus.BAD_REQUEST;
+            case SLOT_ALREADY_RESERVED, SLOT_ALREADY_HELD, ALREADY_CONFIRMED ->
+                HttpStatus.CONFLICT;
+            case UNAVAILABLE, UPSTREAM_ERROR ->
+                HttpStatus.BAD_GATEWAY;
+        };
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, exception.getMessage());
+        problem.setTitle(status.getReasonPhrase());
+        problem.setProperty("code", exception.code());
+        return ResponseEntity.status(status).body(problem);
+    }
 
     @ExceptionHandler(ProfessionalUnavailableException.class)
     ResponseEntity<ProblemDetail> handleProfessionalUnavailable(ProfessionalUnavailableException exception) {
