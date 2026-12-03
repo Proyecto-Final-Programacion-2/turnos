@@ -10,6 +10,11 @@ import org.springframework.kafka.annotation.EnableKafka;
 import org.springframework.kafka.config.ConcurrentKafkaListenerContainerFactory;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.kafka.core.ProducerFactory;
+import org.springframework.kafka.core.DefaultKafkaProducerFactory;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.util.backoff.FixedBackOff;
@@ -21,11 +26,27 @@ import java.util.Map;
 @EnableKafka
 @EnableConfigurationProperties(TurnosKafkaProperties.class)
 @ConditionalOnExpression(
-    "'${app.catedra.kafka.bootstrap-servers:}' != '' "
-        + "and '${app.catedra.kafka.consumer-group-id:}' != '' "
-        + "and '${app.catedra.kafka.appointment-actions-topic:}' != ''"
+    "'${app.catedra.kafka.bootstrap-servers:}' != ''"
 )
 public class TurnosKafkaConfiguration {
+
+    @Bean
+    ProducerFactory<String, String> turnosProducerFactory(TurnosKafkaProperties properties) {
+        Map<String, Object> producerProperties = new HashMap<>();
+        producerProperties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, properties.bootstrapServers());
+        producerProperties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        producerProperties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        producerProperties.put(ProducerConfig.ACKS_CONFIG, "all");
+        producerProperties.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+        return new DefaultKafkaProducerFactory<>(producerProperties);
+    }
+
+    @Bean
+    KafkaTemplate<String, String> turnosKafkaTemplate(
+        ProducerFactory<String, String> turnosProducerFactory
+    ) {
+        return new KafkaTemplate<>(turnosProducerFactory);
+    }
 
     @Bean
     ConsumerFactory<String, String> turnosConsumerFactory(TurnosKafkaProperties properties) {

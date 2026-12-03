@@ -102,6 +102,30 @@ public class ReservationProcessJpaEntity {
         return expiresAt;
     }
 
+    public String getRequestEventId() {
+        return requestEventId;
+    }
+
+    public String getHoldId() {
+        return holdId;
+    }
+
+    public java.time.Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    void applyOutcome(um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationStatus status) {
+        this.status = status;
+        this.updatedAt = java.time.Instant.now();
+        if (status == um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationStatus.CONFIRMED) {
+            this.confirmedAt = java.time.Instant.now();
+        }
+    }
+
+    void setReservationId(Long reservationId) {
+        this.reservationId = reservationId;
+    }
+
     ReservationProcessJpaEntity(ReservationProcess process, UserAccountJpaEntity owner) {
         this.id = process.id();
         this.owner = owner;
