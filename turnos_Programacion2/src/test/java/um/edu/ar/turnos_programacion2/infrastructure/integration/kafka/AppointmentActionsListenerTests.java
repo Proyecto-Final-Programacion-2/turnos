@@ -11,21 +11,23 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-class AdditionalInformationRequestedListenerTests {
+class AppointmentActionsListenerTests {
 
     private final PhoneRequestService phoneRequestService = mock(PhoneRequestService.class);
     private final Acknowledgment acknowledgment = mock(Acknowledgment.class);
-    private final AdditionalInformationRequestedListener listener =
-        new AdditionalInformationRequestedListener(
+    private final ReservationOutcomeListener reservationOutcomeListener = mock(ReservationOutcomeListener.class);
+    private final AppointmentActionsListener listener =
+        new AppointmentActionsListener(
             new ObjectMapper().findAndRegisterModules(),
-            phoneRequestService
+            phoneRequestService,
+            reservationOutcomeListener
         );
 
     @Test
     void processesValidEventAndAcknowledgesAfterPersistence() {
         ConsumerRecord<String, String> record = record("process-a92b47d0", validPayload());
 
-        listener.onAdditionalInformationRequested(record, acknowledgment);
+        listener.onAppointmentAction(record, acknowledgment);
 
         verify(phoneRequestService).process(
             org.mockito.ArgumentMatchers.argThat(event ->
@@ -41,7 +43,7 @@ class AdditionalInformationRequestedListenerTests {
         ConsumerRecord<String, String> record = record("wrong-process", validPayload());
 
         assertThatThrownBy(() ->
-            listener.onAdditionalInformationRequested(record, acknowledgment))
+            listener.onAppointmentAction(record, acknowledgment))
             .isInstanceOf(IllegalArgumentException.class)
             .hasMessageContaining("key");
 
@@ -53,12 +55,28 @@ class AdditionalInformationRequestedListenerTests {
     void rejectsUnsupportedSchemaWithoutAcknowledging() {
         String payload = validPayload().replace("\"schemaVersion\": 1", "\"schemaVersion\": 2");
 
-        assertThatThrownBy(() -> listener.onAdditionalInformationRequested(
+        assertThatThrownBy(() -> listener.onAppointmentAction(
             record("process-a92b47d0", payload),
             acknowledgment
         ))
             .isInstanceOf(IllegalArgumentException.class);
 
+        verify(acknowledgment, never()).acknowledge();
+    }
+
+    @Test
+    void routesOutcomeEventsToTheirHandlerOnTheSameConsumer() {
+        ConsumerRecord<String, String> record = record("process-a92b47d0", """
+            {
+              "eventId": "confirmation-event-7d10",
+              "eventType": "AppointmentConfirmed"
+            }
+            """);
+
+        listener.onAppointmentAction(record, acknowledgment);
+
+        verify(reservationOutcomeListener).onReservationOutcome(record, acknowledgment);
+        verify(phoneRequestService, never()).process(org.mockito.ArgumentMatchers.any());
         verify(acknowledgment, never()).acknowledge();
     }
 

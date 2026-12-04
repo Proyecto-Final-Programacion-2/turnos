@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
-import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 import um.edu.ar.turnos_programacion2.application.reservation.ReservationOutcomeStore;
@@ -29,11 +28,6 @@ public class ReservationOutcomeListener {
         this.outcomeStore = outcomeStore;
     }
 
-    @KafkaListener(
-        topics = "${app.catedra.kafka.appointment-actions-topic}",
-        groupId = "${app.catedra.kafka.consumer-group-id}",
-        containerFactory = "turnosKafkaListenerContainerFactory"
-    )
     public void onReservationOutcome(
         ConsumerRecord<String, String> record,
         Acknowledgment acknowledgment
