@@ -44,8 +44,15 @@ class ReservationProcessPersistenceTests {
     @Autowired
     private ReservationProcessRepository reservationProcessRepository;
 
+    @Autowired
+    private JpaReservationOutcomeStore reservationOutcomeStore;
+
+    @Autowired
+    private SpringDataProcessedTurnosEventRepository processedEventRepository;
+
     @BeforeEach
     void cleanDatabase() {
+        processedEventRepository.deleteAll();
         springDataRepository.deleteAll();
         userAccountRepository.deleteAll();
     }
@@ -106,6 +113,83 @@ class ReservationProcessPersistenceTests {
         assertThatThrownBy(() -> reservationProcessRepository.save(wrongPatient))
             .isInstanceOf(ReservationOwnerMismatchException.class)
             .hasMessage("externalPatientId does not belong to ownerUserId");
+    }
+
+    @Test
+    void finalConfirmedStateCannotBeReopenedByLaterExpiredOutcome() throws Exception {
+        register("alice", "alice@example.com");
+        var alice = userAccountPort.findByLogin("alice").orElseThrow();
+        Instant now = Instant.parse("2026-12-03T12:00:00Z");
+        ReservationProcess saved = reservationProcessRepository.save(ReservationProcess.held(
+            alice,
+            "hold-final-state",
+            "process-final-state",
+            15L,
+            LocalDate.parse("2026-12-07"),
+            LocalTime.parse("09:30"),
+            LocalTime.parse("10:00"),
+            now.plusSeconds(600),
+            now
+        ));
+
+        ReservationProcessJpaEntity entity =
+            springDataRepository.findByReservationProcessId(saved.reservationProcessId()).orElseThrow();
+        entity.associatePhoneRequest("request-final-state");
+        entity.applyOutcome(ReservationStatus.CONFIRMED);
+        entity.reconcileStatus(ReservationStatus.EXPIRED);
+        springDataRepository.saveAndFlush(entity);
+
+        assertThat(springDataRepository.findByReservationProcessId(saved.reservationProcessId())
+                .orElseThrow().toDomain().status())
+            .isEqualTo(ReservationStatus.CONFIRMED);
+    }
+
+    @Test
+    void outcomeEventIsPersistedOnceAndDuplicateHasNoEffect() throws Exception {
+        register("alice", "alice@example.com");
+        var alice = userAccountPort.findByLogin("alice").orElseThrow();
+        Instant now = Instant.parse("2026-12-03T12:00:00Z");
+        ReservationProcess saved = reservationProcessRepository.save(ReservationProcess.held(
+            alice,
+            "hold-duplicate-outcome",
+            "process-duplicate-outcome",
+            15L,
+            LocalDate.parse("2026-12-07"),
+            LocalTime.parse("09:30"),
+            LocalTime.parse("10:00"),
+            now.plusSeconds(600),
+            now
+        ));
+        ReservationProcessJpaEntity entity =
+            springDataRepository.findByReservationProcessId(saved.reservationProcessId()).orElseThrow();
+        entity.associatePhoneRequest("request-duplicate-outcome");
+        springDataRepository.saveAndFlush(entity);
+
+        reservationOutcomeStore.apply(
+            "outcome-confirmed-1",
+            "AppointmentConfirmed",
+            saved.reservationProcessId(),
+            saved.holdId(),
+            "request-duplicate-outcome",
+            ReservationStatus.CONFIRMED,
+            8251L
+        );
+        reservationOutcomeStore.apply(
+            "outcome-confirmed-1",
+            "AppointmentConfirmed",
+            saved.reservationProcessId(),
+            saved.holdId(),
+            "request-duplicate-outcome",
+            ReservationStatus.CONFIRMED,
+            8251L
+        );
+
+        assertThat(processedEventRepository.existsById("outcome-confirmed-1")).isTrue();
+        assertThat(processedEventRepository.count()).isEqualTo(1);
+        ReservationProcessJpaEntity persisted =
+            springDataRepository.findByReservationProcessId(saved.reservationProcessId()).orElseThrow();
+        assertThat(persisted.toDomain().status()).isEqualTo(ReservationStatus.CONFIRMED);
+        assertThat(persisted.toDomain().reservationId()).isEqualTo(8251L);
     }
 
     private void register(String login, String email) throws Exception {
