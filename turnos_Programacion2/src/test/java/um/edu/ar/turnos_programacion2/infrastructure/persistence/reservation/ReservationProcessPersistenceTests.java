@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import um.edu.ar.turnos_programacion2.domain.reservation.AdditionalInformationRequestedEvent;
 import um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationProcess;
 import um.edu.ar.turnos_programacion2.domain.reservation.model.ReservationStatus;
 import um.edu.ar.turnos_programacion2.domain.reservation.port.out.ReservationProcessRepository;
@@ -46,6 +47,9 @@ class ReservationProcessPersistenceTests {
 
     @Autowired
     private JpaReservationOutcomeStore reservationOutcomeStore;
+
+    @Autowired
+    private JpaPhoneRequestStore phoneRequestStore;
 
     @Autowired
     private SpringDataProcessedTurnosEventRepository processedEventRepository;
@@ -190,6 +194,76 @@ class ReservationProcessPersistenceTests {
             springDataRepository.findByReservationProcessId(saved.reservationProcessId()).orElseThrow();
         assertThat(persisted.toDomain().status()).isEqualTo(ReservationStatus.CONFIRMED);
         assertThat(persisted.toDomain().reservationId()).isEqualTo(8251L);
+    }
+
+    @Test
+    void phoneRequestAcceptsNanosecondTimestampPrecisionBeyondPostgresMicroseconds() throws Exception {
+        register("alice", "alice@example.com");
+        var alice = userAccountPort.findByLogin("alice").orElseThrow();
+        Instant now = Instant.parse("2026-12-03T12:00:00Z");
+        ReservationProcess saved = reservationProcessRepository.save(ReservationProcess.held(
+            alice,
+            "hold-phone-request-precision",
+            "process-phone-request-precision",
+            15L,
+            LocalDate.parse("2026-12-07"),
+            LocalTime.parse("09:30"),
+            LocalTime.parse("10:00"),
+            now.plusSeconds(600),
+            now
+        ));
+        AdditionalInformationRequestedEvent event = new AdditionalInformationRequestedEvent(
+            "request-phone-precision",
+            "AdditionalInformationRequested",
+            saved.reservationProcessId(),
+            saved.holdId(),
+            "PHONE_NUMBER",
+            "Enter a phone number to continue.",
+            saved.expiresAt().minusNanos(223),
+            now.plusSeconds(1),
+            1
+        );
+
+        phoneRequestStore.process(event);
+
+        ReservationProcessJpaEntity persisted =
+            springDataRepository.findByReservationProcessId(saved.reservationProcessId()).orElseThrow();
+        assertThat(persisted.getRequestEventId()).isEqualTo(event.eventId());
+        assertThat(processedEventRepository.existsById(event.eventId())).isTrue();
+    }
+
+    @Test
+    void phoneRequestRejectsExpiryMismatchBeyondDatabaseTimestampPrecision() throws Exception {
+        register("alice", "alice@example.com");
+        var alice = userAccountPort.findByLogin("alice").orElseThrow();
+        Instant now = Instant.parse("2026-12-03T12:00:00Z");
+        ReservationProcess saved = reservationProcessRepository.save(ReservationProcess.held(
+            alice,
+            "hold-phone-request-mismatch",
+            "process-phone-request-mismatch",
+            15L,
+            LocalDate.parse("2026-12-07"),
+            LocalTime.parse("09:30"),
+            LocalTime.parse("10:00"),
+            now.plusSeconds(600),
+            now
+        ));
+        AdditionalInformationRequestedEvent event = new AdditionalInformationRequestedEvent(
+            "request-phone-mismatch",
+            "AdditionalInformationRequested",
+            saved.reservationProcessId(),
+            saved.holdId(),
+            "PHONE_NUMBER",
+            "Enter a phone number to continue.",
+            saved.expiresAt().plusNanos(2_000),
+            now.plusSeconds(1),
+            1
+        );
+
+        assertThatThrownBy(() -> phoneRequestStore.process(event))
+            .isInstanceOf(IllegalArgumentException.class)
+            .hasMessageContaining("does not match");
+        assertThat(processedEventRepository.existsById(event.eventId())).isFalse();
     }
 
     private void register(String login, String email) throws Exception {

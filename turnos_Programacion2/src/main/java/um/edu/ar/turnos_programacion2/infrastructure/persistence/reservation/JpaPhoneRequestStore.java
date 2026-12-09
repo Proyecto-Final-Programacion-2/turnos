@@ -5,6 +5,9 @@ import org.springframework.transaction.annotation.Transactional;
 import um.edu.ar.turnos_programacion2.application.reservation.PhoneRequestStore;
 import um.edu.ar.turnos_programacion2.domain.reservation.AdditionalInformationRequestedEvent;
 
+import java.time.Duration;
+import java.time.Instant;
+
 @Component
 public class JpaPhoneRequestStore implements PhoneRequestStore {
 
@@ -37,7 +40,7 @@ public class JpaPhoneRequestStore implements PhoneRequestStore {
                 "Reservation process not found for AdditionalInformationRequested."
             ));
         if (!process.holdIdValue().equals(event.holdId())
-            || !process.expiresAtValue().equals(event.expiresAt())
+            || !sameDatabaseTimestamp(process.expiresAtValue(), event.expiresAt())
             || process.expiresAtValue().isBefore(event.occurredAt())) {
             throw new IllegalArgumentException(
                 "AdditionalInformationRequested does not match the local process."
@@ -49,5 +52,12 @@ public class JpaPhoneRequestStore implements PhoneRequestStore {
             event.reservationProcessId(),
             event.eventType()
         ));
+    }
+
+    private boolean sameDatabaseTimestamp(Instant persisted, Instant received) {
+        // PostgreSQL persists timestamps at microsecond precision, while Kafka can carry nanoseconds.
+        Duration difference = Duration.between(persisted, received);
+        return difference.compareTo(Duration.ofNanos(-1_000)) > 0
+            && difference.compareTo(Duration.ofNanos(1_000)) < 0;
     }
 }

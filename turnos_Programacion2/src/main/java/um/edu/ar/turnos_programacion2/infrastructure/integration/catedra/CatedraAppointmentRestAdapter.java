@@ -1,12 +1,14 @@
 package um.edu.ar.turnos_programacion2.infrastructure.integration.catedra;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriComponentsBuilder;
+import tools.jackson.databind.JsonNode;
 import um.edu.ar.turnos_programacion2.domain.reservation.AppointmentPage;
 import um.edu.ar.turnos_programacion2.domain.reservation.CentralAppointment;
 import um.edu.ar.turnos_programacion2.domain.reservation.port.out.CatedraAppointmentPort;
@@ -21,6 +23,8 @@ import java.util.List;
 
 @Component
 public class CatedraAppointmentRestAdapter implements CatedraAppointmentPort {
+
+    private static final Logger log = LoggerFactory.getLogger(CatedraAppointmentRestAdapter.class);
 
     private final RestClient restClient;
     private final CatedraOccupancyProperties properties;
@@ -103,8 +107,12 @@ public class CatedraAppointmentRestAdapter implements CatedraAppointmentPort {
                 exception
             );
         } catch (RuntimeException exception) {
+            log.warn(
+                "Catedra returned an invalid appointment response (cause type: {}).",
+                exception.getClass().getSimpleName()
+            );
             throw new CatedraReservationException(
-                CatedraReservationException.Kind.INVALID_REQUEST,
+                CatedraReservationException.Kind.UPSTREAM_ERROR,
                 "INVALID_APPOINTMENT_RESPONSE",
                 "Catedra returned invalid appointment data.",
                 exception
